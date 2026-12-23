@@ -54,6 +54,7 @@ listing = dict(name='Camera CAM-014', description='Mirrorless camera kit with ba
 with tempfile.TemporaryDirectory() as folder:
     with server(folder):
         assert check('GET', 'profiles')['content'] == []
+        check('GET', 'not-a-real-route', 404)
         assert check('POST', 'profiles', 201, profile) == dict(profile, id=1)
         assert check('GET', 'listings/by-owner/1')['content'] == []
         assert check('POST', 'listings', 201, listing) == dict(listing, id=1)
