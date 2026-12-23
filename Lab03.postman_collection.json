@@ -23,10 +23,19 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"name\": \"Media Lab Lending Desk\",\n  \"email\": \"media-desk@example.test\",\n  \"summary\": \"Camera and audio equipment\",\n  \"tags\": [\n    \"media\"\n  ]\n}"
+          "raw": "{\n  \"name\": \"Media Lab Lending Desk\",\n  \"email\": \"{{deskEmail}}\",\n  \"summary\": \"Camera and audio equipment\",\n  \"tags\": [\n    \"media\"\n  ]\n}"
         }
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('deskEmail', 'lab03-' + pm.variables.replaceIn('{{$guid}}') + '@example.test');"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
@@ -51,7 +60,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Expected 200\", () => pm.response.to.have.status(200));"
+              "pm.test(\"Expected 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Returns a page DTO\", () => { const body = pm.response.json(); pm.expect(body.content).to.be.an('array'); pm.expect(body).to.have.property('page'); pm.expect(body).to.have.property('size'); pm.expect(body).to.have.property('totalElements'); pm.expect(body).to.have.property('totalPages'); pm.expect(body).to.have.property('first'); pm.expect(body).to.have.property('last'); });"
             ]
           }
         }
@@ -170,7 +180,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"name\": \"Media Lab Lending Desk\",\n  \"email\": \"media-desk@example.test\",\n  \"summary\": \"Camera and audio equipment\",\n  \"tags\": [\n    \"media\"\n  ]\n}"
+          "raw": "{\n  \"name\": \"Media Lab Lending Desk\",\n  \"email\": \"{{deskEmail}}\",\n  \"summary\": \"Camera and audio equipment\",\n  \"tags\": [\n    \"media\"\n  ]\n}"
         }
       },
       "event": [
@@ -290,7 +300,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Expected 200\", () => pm.response.to.have.status(200));"
+              "pm.test(\"Expected 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Returns a page DTO\", () => { const body = pm.response.json(); pm.expect(body.content).to.be.an('array'); pm.expect(body).to.have.property('page'); pm.expect(body).to.have.property('size'); pm.expect(body).to.have.property('totalElements'); pm.expect(body).to.have.property('totalPages'); pm.expect(body).to.have.property('first'); pm.expect(body).to.have.property('last'); });"
             ]
           }
         }
@@ -501,10 +512,19 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"name\": \"Media Lab Lending Desk\",\n  \"email\": \"MEDIA-DESK@EXAMPLE.TEST\",\n  \"summary\": \"Camera and audio equipment\",\n  \"tags\": [\n    \"media\"\n  ]\n}"
+          "raw": "{\n  \"name\": \"Media Lab Lending Desk\",\n  \"email\": \"{{duplicateEmail}}\",\n  \"summary\": \"Camera and audio equipment\",\n  \"tags\": [\n    \"media\"\n  ]\n}"
         }
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('duplicateEmail', pm.collectionVariables.get('deskEmail').toUpperCase());"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
@@ -561,6 +581,168 @@
           }
         }
       ]
+    },
+    {
+      "name": "POST profiles with 300-character summary (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/profiles",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Long Summary Desk\",\"email\":\"{{longSummaryEmail}}\",\"summary\":\"{{longSummary}}\",\"tags\":[]}"
+        }
+      },
+      "event": [{
+        "listen": "prerequest",
+        "script": {"type": "text/javascript", "exec": ["pm.variables.set('longSummary', 's'.repeat(300));", "pm.variables.set('longSummaryEmail', 'long-summary-' + pm.variables.replaceIn('{{$guid}}') + '@example.test');"]}
+      }, {
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": ["pm.test(\"Expected 201\", () => pm.response.to.have.status(201));", "pm.test(\"Summary stored\", () => pm.expect(pm.response.json().summary).to.have.lengthOf(300));"]}
+      }]
+    },
+    {
+      "name": "POST profiles with trimmed 100-character name (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/profiles",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"{{longName}} \",\"email\":\"{{trimmedNameEmail}}\",\"summary\":\"Valid summary\",\"tags\":[]}"
+        }
+      },
+      "event": [{
+        "listen": "prerequest",
+        "script": {"type": "text/javascript", "exec": ["pm.variables.set('longName', 'n'.repeat(100));", "pm.variables.set('trimmedNameEmail', 'trimmed-name-' + pm.variables.replaceIn('{{$guid}}') + '@example.test');"]}
+      }, {
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": ["pm.test(\"Expected 201\", () => pm.response.to.have.status(201));", "pm.test(\"Name stored trimmed\", () => pm.expect(pm.response.json().name).to.have.lengthOf(100));"]}
+      }]
+    },
+    {
+      "name": "POST profiles with too-short trimmed name (400 field detail)",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/profiles",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\" a \",\"email\":\"short-name@example.test\",\"summary\":\"Valid summary\",\"tags\":[]}"
+        }
+      },
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": ["pm.test(\"Expected 400\", () => pm.response.to.have.status(400));", "pm.test(\"Includes name field error\", () => pm.expect(pm.response.json().errors).to.have.property('name'));"]}
+      }]
+    },
+    {
+      "name": "POST listings with 300-character description (201)",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/listings",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Long Description Item\",\"description\":\"{{longDescription}}\",\"tags\":[],\"ownerId\":{{desk}}}"
+        }
+      },
+      "event": [{
+        "listen": "prerequest",
+        "script": {"type": "text/javascript", "exec": ["pm.variables.set('longDescription', 'd'.repeat(300));"]}
+      }, {
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": ["pm.test(\"Expected 201\", () => pm.response.to.have.status(201));", "pm.test(\"Description stored\", () => pm.expect(pm.response.json().description).to.have.lengthOf(300));"]}
+      }]
+    },
+    {
+      "name": "POST listings with 11 duplicate tags (400)",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/listings",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Too Many Tags\",\"description\":\"Valid description\",\"tags\":[\"camera\",\"camera\",\"camera\",\"camera\",\"camera\",\"camera\",\"camera\",\"camera\",\"camera\",\"camera\",\"camera\"],\"ownerId\":{{desk}}}"
+        }
+      },
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": ["pm.test(\"Expected 400\", () => pm.response.to.have.status(400));"]}
+      }]
+    },
+    {
+      "name": "GET profiles with invalid page (400 parameter key)",
+      "request": {"method": "GET", "url": "{{base}}/profiles?page=-1"},
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": ["pm.test(\"Expected 400\", () => pm.response.to.have.status(400));", "pm.test(\"Uses page parameter key\", () => pm.expect(pm.response.json().errors).to.have.property('page'));"]}
+      }]
+    },
+    {
+      "name": "GET profiles with maximum page index (200 empty page)",
+      "request": {"method": "GET", "url": "{{base}}/profiles?page=2147483647&size=10"},
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": ["pm.test(\"Expected 200\", () => pm.response.to.have.status(200));", "pm.test(\"Returns empty content and correct total\", () => { const body = pm.response.json(); pm.expect(body.content).to.eql([]); pm.expect(body.totalElements).to.be.above(0); });"]}
+      }]
+    },
+    {
+      "name": "GET profiles with unsupported Accept (406)",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/profiles",
+        "header": [{"key": "Accept", "value": "image/jpeg"}]
+      },
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": ["pm.test(\"Expected 406\", () => pm.response.to.have.status(406));"]}
+      }]
+    },
+    {
+      "name": "POST malformed profile JSON (400)",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/profiles",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\"name\":"}
+      },
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": ["pm.test(\"Expected 400\", () => pm.response.to.have.status(400));"]}
+      }]
+    },
+    {
+      "name": "POST profile with unsupported media type (415)",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/profiles",
+        "header": [{"key": "Content-Type", "value": "text/plain"}],
+        "body": {"mode": "raw", "raw": "not-json"}
+      },
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": ["pm.test(\"Expected 415\", () => pm.response.to.have.status(415));"]}
+      }]
+    },
+    {
+      "name": "POST to GET-only search route (405)",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/profiles/search?tag=camera"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": ["pm.test(\"Expected 405\", () => pm.response.to.have.status(405));"]}
+      }]
+    },
+    {
+      "name": "GET unknown route (404)",
+      "request": {"method": "GET", "url": "{{base}}/not-a-real-route"},
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": ["pm.test(\"Expected 404\", () => pm.response.to.have.status(404));"]}
+      }]
     }
   ]
 }

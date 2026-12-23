@@ -26,7 +26,7 @@ public class LendingDeskProfileService {
     return trimmed;
   }
 
-  private Set<String> tags(Set<String> tags) {
+  private Set<String> tags(Collection<String> tags) {
     if (tags == null) throw new InvalidRequestException("tags is required");
     if (tags.size() > 10) throw new InvalidRequestException("tags must contain 0 to 10 items");
     Set<String> normalized = new HashSet<>();
@@ -66,11 +66,26 @@ public class LendingDeskProfileService {
   private LendingDeskProfilePageResponse page(Page<LendingDeskProfile> page, int requestedSize) {
     List<LendingDeskProfileResponse> content = page.getContent().stream().map(this::response).toList();
     boolean empty = page.getTotalElements() == 0;
+    boolean first = empty || page.getNumber() == 0;
+    boolean last = empty || (long) page.getNumber() + 1 >= page.getTotalPages();
     return new LendingDeskProfilePageResponse(content, page.getNumber(), requestedSize,
-        page.getTotalElements(), page.getTotalPages(), empty || page.isFirst(), empty || page.isLast());
+        page.getTotalElements(), page.getTotalPages(), first, last);
+  }
+
+  private boolean offsetExceedsDatabaseLimit(int page, int size) {
+    return (long) page * size > Integer.MAX_VALUE;
+  }
+
+  private Page<LendingDeskProfile> emptyPage(int page, int size, long totalElements) {
+    Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
+    return new PageImpl<>(List.of(), pageable, totalElements);
   }
 
   public LendingDeskProfilePageResponse findAll(int page, int size) {
+    if (offsetExceedsDatabaseLimit(page, size)) {
+      long totalElements = repository.findAll(PageRequest.of(0, 1)).getTotalElements();
+      return page(emptyPage(page, size, totalElements), size);
+    }
     return page(repository.findAll(PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"))), size);
   }
 
@@ -80,8 +95,14 @@ public class LendingDeskProfileService {
     String trimmed = tag == null ? "" : tag.trim();
     if (trimmed.isEmpty() || trimmed.length() > 40)
       throw new InvalidRequestException("tag must contain 1 to 40 characters after trimming");
-    Page<LendingDeskProfile> result = repository.findDistinctByTag(trimmed,
-        PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id")));
+    Page<LendingDeskProfile> result;
+    if (offsetExceedsDatabaseLimit(page, size)) {
+      long totalElements = repository.findDistinctByTag(trimmed, PageRequest.of(0, 1)).getTotalElements();
+      result = emptyPage(page, size, totalElements);
+    } else {
+      result = repository.findDistinctByTag(trimmed,
+          PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id")));
+    }
     return page(result, size);
   }
 

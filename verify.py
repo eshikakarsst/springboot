@@ -43,20 +43,28 @@ def check(method, path, status=200, body=None):
         result = response.read()
         assert response.status == status, (path, response.status, result)
         print('PASS', method, path, status, flush=True)
-        if status < 400:
-            return json.loads(result)
+        return json.loads(result) if result else None
 
-
-profile = dict(name='Media Lab Lending Desk', email='media-desk@example.test',
-               summary='Camera and audio equipment', tags=['media'])
-listing = dict(name='Camera CAM-014', description='Mirrorless camera kit with battery and bag',
+profile = dict(name='x' * 100, email='media-desk@example.test',
+               summary='S' * 300, tags=['media'])
+profile_request = dict(profile, name=profile['name'] + ' ')
+listing = dict(name='Camera CAM-014', description='D' * 300,
                tags=['camera'], ownerId=1)
 with tempfile.TemporaryDirectory() as folder:
     with server(folder):
         assert check('GET', 'profiles')['content'] == []
         check('GET', 'not-a-real-route', 404)
-        assert check('POST', 'profiles', 201, profile) == dict(profile, id=1)
+        invalid_name = check('POST', 'profiles', 400,
+                             dict(profile, name=' a ', email='short-name@example.test'))
+        assert 'name' in invalid_name['errors']
+        assert check('POST', 'profiles', 201, profile_request) == dict(profile, id=1)
+        huge_page = check('GET', 'profiles?page=2147483647&size=10')
+        assert huge_page['content'] == []
+        assert huge_page['page'] == 2147483647
+        assert huge_page['totalElements'] == 1
+        assert check('GET', 'profiles?page=-1', 400)['errors'].keys() == {'page'}
         assert check('GET', 'listings/by-owner/1')['content'] == []
+        check('POST', 'listings', 400, dict(listing, tags=['duplicate'] * 11))
         assert check('POST', 'listings', 201, listing) == dict(listing, id=1)
         assert check('GET', 'listings/by-owner/1')['content'] == [dict(listing, id=1)]
         check('POST', 'profiles', 409, dict(profile, email=profile['email'].upper()))

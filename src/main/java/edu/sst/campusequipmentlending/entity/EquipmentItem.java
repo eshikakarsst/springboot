@@ -24,7 +24,7 @@ public class EquipmentItem {
     this.name = name;
   }
 
-  @Column(nullable = false)
+  @Column(nullable = false, length = 1000)
   private String description;
 
   public String getDescription() {

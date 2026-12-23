@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -63,7 +64,12 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ErrorResponse> handleParameterValidation(Exception ex, HttpServletRequest request) {
     Map<String, String> errors = new LinkedHashMap<>();
     if (ex instanceof ConstraintViolationException violation) {
-      violation.getConstraintViolations().forEach(v -> errors.put(v.getPropertyPath().toString(), v.getMessage()));
+      violation.getConstraintViolations().forEach(
+          v -> {
+            String path = v.getPropertyPath().toString();
+            String parameter = path.substring(path.lastIndexOf('.') + 1);
+            errors.put(parameter, v.getMessage());
+          });
     } else {
       errors.put("parameter", ex.getMessage());
     }
@@ -84,6 +90,12 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
   public ResponseEntity<ErrorResponse> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
     return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported media type", request, Map.of()));
+  }
+
+  @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+  public ResponseEntity<ErrorResponse> handleNotAcceptable(HttpMediaTypeNotAcceptableException ex, HttpServletRequest request) {
+    return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE)
+        .body(error(HttpStatus.NOT_ACCEPTABLE, "Not acceptable", request, Map.of()));
   }
 
   @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})

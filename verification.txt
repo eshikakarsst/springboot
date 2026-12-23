@@ -1,35 +1,14 @@
-PASS GET profiles 200
-PASS POST profiles 201
-PASS GET listings/by-owner/1 200
-PASS POST listings 201
-PASS GET listings/by-owner/1 200
-PASS POST profiles 409
-PASS POST profiles 400
-PASS POST listings 404
-PASS GET listings/by-owner/99 404
-PASS GET profiles 200
-PASS GET profiles/1 200
-PASS GET profiles/search?tag=MeDiA 200
-PASS GET profiles/search?tag=MeD 200
-PASS GET profiles/99 404
-PASS PUT profiles/1 400
-PASS PATCH profiles/1 400
-PASS PATCH profiles/1 400
-PASS PUT profiles/1 200
-PASS PATCH profiles/1 200
-PASS PUT profiles/1 200
-PASS GET listings 200
-PASS GET listings/1 200
-PASS GET listings/search?tag=CaMeRa 200
-PASS GET listings/search?tag=CaM 200
-PASS GET listings/99 404
-PASS PUT listings/1 400
-PASS PATCH listings/1 400
-PASS PATCH listings/1 400
-PASS PUT listings/1 200
-PASS PATCH listings/1 200
-PASS PUT listings/1 200
-PASS GET profiles/1 200
-PASS GET listings/1 200
-PASS GET listings/by-owner/1 200
-PASS restart and persistence
+Campus Equipment Lending — Lab 03 verification
+
+Latest full verification: `mvn clean package` and `python3 verify.py` passed.
+The entity column expansion was also verified against a temporary copy of the existing H2 database; its original profile remained intact and 300-character summaries/descriptions saved successfully.
+
+The HTTP suite covers:
+- 300-character profile summary and listing description
+- Trimming before field validation and trimmed field error details
+- Duplicate tag-count limit, pagination bounds, and an `Integer.MAX_VALUE` page index
+- Both paged modules, tag search, owner lookup, create/replace/PATCH, and persistence after restart
+- Duplicate email, invalid JSON/body values, unknown routes, and missing records
+
+`GlobalExceptionHandlerTest` simulates an unexpected exception and confirms the safe HTTP 500 response.
+Manual status checks also confirmed HTTP 405, 406, and 415 responses. The Postman collection includes checks for those statuses, malformed JSON, page response fields, and the reported edge cases.

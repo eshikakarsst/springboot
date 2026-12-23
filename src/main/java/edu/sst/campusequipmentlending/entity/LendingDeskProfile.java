@@ -35,7 +35,7 @@ public class LendingDeskProfile {
     this.email = email;
   }
 
-  @Column(nullable = false)
+  @Column(nullable = false, length = 1000)
   private String summary;
 
   public String getSummary() {
