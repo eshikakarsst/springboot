@@ -10,7 +10,7 @@ mvn clean package
 java -jar target/campus-equipment-lending-1.0.jar
 ```
 
-Alternatively run `CampusEquipmentLendingApplication` in your IDE. Open http://localhost:8080/api/profiles (initially `[]`). There is no web page at `/`. H2 is an embedded relational database. No separate server or SQL scripts are needed. Spring updates the schema automatically. The file `data/lending.mv.db` is relative to the working directory. Stop with Ctrl+C and restart from the same folder to preserve data. For a fresh demo, stop the server and move the data directory to a backup location.
+Alternatively run `CampusEquipmentLendingApplication` in your IDE. Open http://localhost:8080/ for API links or http://localhost:8080/api/profiles for the profile collection. H2 is an embedded relational database. No separate server or SQL scripts are needed. Spring updates the schema automatically. The file `data/lending.mv.db` is relative to the working directory. Stop with Ctrl+C and restart from the same folder to preserve data. For a fresh demo, stop the server and move the data directory to a backup location.
 
 ## Demo and request checklist
 Import `Lab02.postman_collection.json` in Postman Desktop. Run in order on a fresh database. The collection saves both IDs automatically and includes intentional error cases. Manual equivalent below. Send JSON with Content-Type application/json. Use the actual generated IDs in place of 1.
