@@ -53,11 +53,11 @@ listing = dict(name='Camera CAM-014', description='Mirrorless camera kit with ba
                tags=['camera'], ownerId=1)
 with tempfile.TemporaryDirectory() as folder:
     with server(folder):
-        assert check('GET', 'profiles') == []
+        assert check('GET', 'profiles')['content'] == []
         assert check('POST', 'profiles', 201, profile) == dict(profile, id=1)
-        assert check('GET', 'listings/by-owner/1') == []
+        assert check('GET', 'listings/by-owner/1')['content'] == []
         assert check('POST', 'listings', 201, listing) == dict(listing, id=1)
-        assert check('GET', 'listings/by-owner/1') == [dict(listing, id=1)]
+        assert check('GET', 'listings/by-owner/1')['content'] == [dict(listing, id=1)]
         check('POST', 'profiles', 409, dict(profile, email=profile['email'].upper()))
         check('POST', 'profiles', 400, dict(profile, email='invalid'))
         check('POST', 'listings', 404, dict(listing, ownerId=99))
@@ -65,20 +65,20 @@ with tempfile.TemporaryDirectory() as folder:
         for path, record, tag in [('profiles', profile, 'MeDiA'), ('listings', listing, 'CaMeRa')]:
             one = path+'/1'
             expected = dict(record, id=1)
-            assert check('GET', path) == [expected]
+            assert check('GET', path)['content'] == [expected]
             assert check('GET', one) == expected
-            assert check('GET', path+'/search?tag='+tag) == [expected]
-            assert check('GET', path+'/search?tag='+tag[:3]) == []
+            assert check('GET', path+'/search?tag='+tag)['content'] == [expected]
+            assert check('GET', path+'/search?tag='+tag[:3])['content'] == []
             check('GET', path+'/99', 404)
             check('PUT', one, 400, {'name':'Incomplete'})
             check('PATCH', one, 400, {'name':' '})
             check('PATCH', one, 400, {'tags':None})
             updated = dict(record, name='Replacement', tags=['new'])
             assert check('PUT', one, 200, updated) == dict(updated, id=1)
-            assert check('PATCH', one, 200, {'name':'Edited', 'tags':None}) == dict(updated, name='Edited', id=1)
+            assert check('PATCH', one, 200, {'name':'Edited'}) == dict(updated, name='Edited', id=1)
             assert check('PUT', one, 200, record) == expected
     with server(folder):
         assert check('GET', 'profiles/1') == dict(profile, id=1)
         assert check('GET', 'listings/1') == dict(listing, id=1)
-        assert check('GET', 'listings/by-owner/1') == [dict(listing, id=1)]
+        assert check('GET', 'listings/by-owner/1')['content'] == [dict(listing, id=1)]
 print('PASS restart and persistence')

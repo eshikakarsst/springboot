@@ -1,4 +1,4 @@
-# Campus Equipment Lending — Lab 02
+# Campus Equipment Lending — Lab 03
 
 Two REST modules: lending desk profiles and individual equipment listings. No login or loan workflow is needed for this lab.
 
@@ -25,6 +25,17 @@ Import `Lab02.postman_collection.json` in Postman Desktop. Run in order on a fre
 {"name":"Camera CAM-014","description":"Mirrorless camera kit with battery and bag","tags":["camera"],"ownerId":1}
 ```
 4. GET `/api/profiles/search?tag=MeDiA`, `/api/listings/search?tag=CaMeRa`, then `/api/listings/by-owner/1`. The last two return the same camera. Searching `cam` alone does not match `camera`.
+
+## Lab 03 pagination
+The collection routes accept `page` (default `0`, minimum `0`) and `size` (default `10`, range `1`-`100`):
+
+- `GET /api/profiles`
+- `GET /api/profiles/search?tag=camera`
+- `GET /api/listings`
+- `GET /api/listings/search?tag=camera`
+- `GET /api/listings/by-owner/{ownerId}`
+
+Responses contain `content`, `page`, `size`, `totalElements`, `totalPages`, `first`, and `last`. Invalid IDs, tags, and paging parameters return HTTP 400.
 
 For **each** base path `/api/profiles` and `/api/listings`:
 

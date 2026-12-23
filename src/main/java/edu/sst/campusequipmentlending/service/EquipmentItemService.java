@@ -1,14 +1,13 @@
 package edu.sst.campusequipmentlending.service;
 
-import static org.springframework.http.HttpStatus.*;
-
 import edu.sst.campusequipmentlending.dto.*;
 import edu.sst.campusequipmentlending.entity.*;
+import edu.sst.campusequipmentlending.exception.*;
 import edu.sst.campusequipmentlending.repository.*;
 import java.util.*;
+import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Transactional
@@ -16,74 +15,100 @@ public class EquipmentItemService {
   private final EquipmentItemRepository repository;
   private final LendingDeskProfileRepository profiles;
 
-  public EquipmentItemService(
-      EquipmentItemRepository repository, LendingDeskProfileRepository profiles) {
+  public EquipmentItemService(EquipmentItemRepository repository, LendingDeskProfileRepository profiles) {
     this.repository = repository;
     this.profiles = profiles;
   }
 
-  private LendingDeskProfile owner(Long id) {
-    return profiles
-        .findById(id)
-        .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Owner not found"));
+  private String required(String value, String field, int min, int max) {
+    String trimmed = value == null ? null : value.trim();
+    if (trimmed == null || trimmed.length() < min || trimmed.length() > max)
+      throw new InvalidRequestException(field + " must contain " + min + " to " + max + " characters after trimming");
+    return trimmed;
   }
 
-  public List<EquipmentItemResponse> findByOwnerId(Long ownerId) {
-    owner(ownerId);
-    return repository.findByOwner_Id(ownerId).stream().map(this::response).toList();
+  private Set<String> tags(Set<String> tags) {
+    if (tags == null) throw new InvalidRequestException("tags is required");
+    if (tags.size() > 10) throw new InvalidRequestException("tags must contain 0 to 10 items");
+    Set<String> normalized = new HashSet<>();
+    for (String tag : tags) {
+      if (tag == null) throw new InvalidRequestException("tag must be nonblank");
+      String trimmed = tag.trim();
+      if (trimmed.isEmpty() || trimmed.length() > 40)
+        throw new InvalidRequestException("tag must contain 1 to 40 characters after trimming");
+      normalized.add(trimmed);
+    }
+    return normalized;
+  }
+
+  private LendingDeskProfile owner(Long id) {
+    if (id == null || id <= 0) throw new InvalidRequestException("ownerId must be a positive integer");
+    return profiles.findById(id).orElseThrow(
+        () -> new LendingDeskProfileNotFoundException("Lending desk owner not found"));
   }
 
   private EquipmentItem get(Long id) {
-    return repository.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    return repository.findById(id).orElseThrow(
+        () -> new EquipmentItemNotFoundException("Equipment item not found"));
   }
 
   private EquipmentItemResponse response(EquipmentItem e) {
-    return new EquipmentItemResponse(
-        e.getId(), e.getName(), e.getDescription(), Set.copyOf(e.getTags()), e.getOwner().getId());
+    return new EquipmentItemResponse(e.getId(), e.getName(), e.getDescription(),
+        Set.copyOf(e.getTags()), e.getOwner().getId());
   }
 
-  public List<EquipmentItemResponse> findAll() {
-    return repository.findAll().stream().map(this::response).toList();
+  private EquipmentItemPageResponse page(Page<EquipmentItem> page, int requestedSize) {
+    List<EquipmentItemResponse> content = page.getContent().stream().map(this::response).toList();
+    boolean empty = page.getTotalElements() == 0;
+    return new EquipmentItemPageResponse(content, page.getNumber(), requestedSize,
+        page.getTotalElements(), page.getTotalPages(), empty || page.isFirst(), empty || page.isLast());
   }
 
-  public EquipmentItemResponse findById(Long id) {
-    return response(get(id));
+  public EquipmentItemPageResponse findAll(int page, int size) {
+    return page(repository.findAll(PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"))), size);
   }
 
-  public List<EquipmentItemResponse> searchByTag(String tag) {
-    if (tag.isBlank()) throw new ResponseStatusException(BAD_REQUEST);
-    return repository.findDistinctByTag(tag.trim()).stream().map(this::response).toList();
+  public EquipmentItemResponse findById(Long id) { return response(get(id)); }
+
+  public EquipmentItemPageResponse searchByTag(String tag, int page, int size) {
+    String trimmed = tag == null ? "" : tag.trim();
+    if (trimmed.isEmpty() || trimmed.length() > 40)
+      throw new InvalidRequestException("tag must contain 1 to 40 characters after trimming");
+    return page(repository.findDistinctByTag(trimmed,
+        PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"))), size);
+  }
+
+  public EquipmentItemPageResponse findByOwnerId(Long ownerId, int page, int size) {
+    owner(ownerId);
+    return page(repository.findByOwner_Id(ownerId,
+        PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"))), size);
   }
 
   public EquipmentItemResponse create(EquipmentItemCreateRequest body) {
     EquipmentItem e = new EquipmentItem();
-    e.setName(body.name().trim());
-    e.setDescription(body.description().trim());
-    e.setTags(new HashSet<>(body.tags()));
+    e.setName(required(body.name(), "name", 2, 100));
+    e.setDescription(required(body.description(), "description", 5, 1000));
+    e.setTags(tags(body.tags()));
     e.setOwner(owner(body.ownerId()));
     return response(repository.save(e));
   }
 
   public EquipmentItemResponse replace(Long id, EquipmentItemReplaceRequest body) {
     EquipmentItem e = get(id);
-    e.setName(body.name().trim());
-    e.setDescription(body.description().trim());
-    e.setTags(new HashSet<>(body.tags()));
+    e.setName(required(body.name(), "name", 2, 100));
+    e.setDescription(required(body.description(), "description", 5, 1000));
+    e.setTags(tags(body.tags()));
     e.setOwner(owner(body.ownerId()));
     return response(repository.save(e));
   }
 
   public EquipmentItemResponse patch(Long id, EquipmentItemPatchRequest body) {
     EquipmentItem e = get(id);
-    if (body.name() == null
-        && body.description() == null
-        && body.tags() == null
-        && body.ownerId() == null)
-      throw new ResponseStatusException(BAD_REQUEST, "No changes supplied");
-    if (body.name() != null) e.setName(body.name().trim());
-    if (body.description() != null) e.setDescription(body.description().trim());
-    if (body.tags() != null) e.setTags(new HashSet<>(body.tags()));
-    if (body.ownerId() != null) e.setOwner(owner(body.ownerId()));
+    if (!body.hasChanges()) return response(e);
+    if (body.hasName()) e.setName(required(body.getName(), "name", 2, 100));
+    if (body.hasDescription()) e.setDescription(required(body.getDescription(), "description", 5, 1000));
+    if (body.hasTags()) e.setTags(tags(body.getTags()));
+    if (body.hasOwnerId()) e.setOwner(owner(body.getOwnerId()));
     return response(repository.save(e));
   }
 }
